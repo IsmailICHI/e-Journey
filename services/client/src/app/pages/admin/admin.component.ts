@@ -435,6 +435,23 @@ export class AdminComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    const startDateTimestamp = Date.parse(`${this.travelForm.startDate}T00:00:00Z`);
+    const endDateTimestamp = Date.parse(`${this.travelForm.endDate}T00:00:00Z`);
+    const daysBetween = (endDateTimestamp - startDateTimestamp) / 86_400_000;
+    if (Number.isFinite(daysBetween) && daysBetween >= 0 && this.travelForm.duration > daysBetween) {
+      const validationErrors = {
+        'Duration (days)': `Cannot exceed the ${daysBetween} days between the start and end dates.`
+      };
+      this.errorMessage = validationErrors['Duration (days)'];
+      this.feedback.showError(
+        'The travel could not be saved. Review these fields and try again.',
+        'Travel Validation Failed',
+        validationErrors,
+        400
+      );
+      return;
+    }
+
     const request = this.toTravelRequest();
     this.savingTravel = true;
     this.clearMessages();

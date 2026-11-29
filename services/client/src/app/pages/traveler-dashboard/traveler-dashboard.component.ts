@@ -233,7 +233,7 @@ export class TravelerDashboardComponent implements OnInit {
       return travel.endDate && travel.endDate >= today ? 'JOURNEY IN PROGRESS' : 'ALREADY DEPARTED';
     }
     if (travel.startDate && !this.canBookByDate(travel.startDate)) {
-      return 'BOOKING CLOSED — DEPARTURE WITHIN 1 DAY';
+      return 'BOOKING CLOSED — 3-DAY CUTOFF';
     }
     return 'DEPARTURE TOO SOON';
   }
@@ -251,7 +251,7 @@ export class TravelerDashboardComponent implements OnInit {
     if (!travel.priceMad || travel.priceMad <= 0) {
       return 'PRICE PENDING';
     }
-    return this.canBookTravel(travel) ? availableLabel : 'DEPARTURE TOO SOON';
+    return this.canBookTravel(travel) ? availableLabel : 'BOOKING CLOSED — 3-DAY CUTOFF';
   }
 
   canBookTravel(travel: TravelResponse): boolean {
@@ -263,8 +263,8 @@ export class TravelerDashboardComponent implements OnInit {
 
   private canBookByDate(startDate: string): boolean {
     const today = new Date(`${this.todayUtcDate}T00:00:00Z`);
-    const cutoff = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
-    return startDate >= cutoff.toISOString().slice(0, 10);
+    const cutoff = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 3));
+    return startDate > cutoff.toISOString().slice(0, 10);
   }
 
   private visibleTravels(travels: TravelResponse[]): TravelResponse[] {

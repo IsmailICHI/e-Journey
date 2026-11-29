@@ -69,7 +69,7 @@ public class AdminTravelInitializer implements CommandLineRunner {
             String paymentMethod,
             String priceMad,
             List<String> activities) {
-        LocalDate endDate = startDate.plusDays(duration - 1L);
+        LocalDate endDate = startDate.plusDays(duration);
         ItineraryEntity itinerary = ItineraryEntity.builder()
                 .dayNumber(1)
                 .title("Highlights")

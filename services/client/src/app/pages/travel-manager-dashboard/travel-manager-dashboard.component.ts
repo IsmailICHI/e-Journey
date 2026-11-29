@@ -362,6 +362,14 @@ export class TravelManagerDashboardComponent implements OnInit {
     if (!endDate || Number.isNaN(endDate.getTime())) errors['End date'] = 'Choose an end date.';
     else if (endDate <= today) errors['End date'] = 'Choose a date after today.';
     else if (startDate && endDate < startDate) errors['End date'] = 'Must be on or after the start date.';
+    if (form.startDate && form.endDate && Number.isInteger(Number(form.duration))
+      && Number.isFinite(Date.parse(`${form.startDate}T00:00:00Z`))
+      && Number.isFinite(Date.parse(`${form.endDate}T00:00:00Z`))) {
+      const daysBetween = (Date.parse(`${form.endDate}T00:00:00Z`) - Date.parse(`${form.startDate}T00:00:00Z`)) / 86_400_000;
+      if (daysBetween >= 0 && Number(form.duration) > daysBetween) {
+        errors['Duration (days)'] = `Cannot exceed the ${daysBetween} days between the start and end dates.`;
+      }
+    }
     if (!accommodation) errors['Accommodation'] = 'Enter accommodation details.';
     else if (accommodation.length > 30) errors['Accommodation'] = 'Use no more than 30 characters.';
     else if (!/^[A-Za-z0-9\s.,'-]*$/.test(accommodation)) errors['Accommodation'] = 'Use letters, numbers, spaces, and basic punctuation only.';

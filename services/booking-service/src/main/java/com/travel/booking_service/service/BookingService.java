@@ -56,10 +56,10 @@ public class BookingService {
                     org.springframework.http.HttpStatus.CONFLICT,
                     "This journey has no departure date, so its booking cutoff cannot be verified");
         }
-        if (travel.departureDate().isBefore(LocalDate.now(ZoneOffset.UTC).plusDays(1))) {
+        if (!travel.departureDate().isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(3))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT,
-                    "Bookings can be created until 1 day before departure");
+                    "Bookings can only be created more than 3 days before departure");
         }
         Booking booking = new Booking();
         booking.setUserId(userId);
@@ -146,7 +146,7 @@ public class BookingService {
                     org.springframework.http.HttpStatus.CONFLICT,
                     "This journey has no departure date, so its cancellation cutoff cannot be verified");
         }
-        if (!booking.getDepartureDate().isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1))) {
+        if (!booking.getDepartureDate().isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(3))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT,
                     "Bookings can only be cancelled more than 3 days before departure");

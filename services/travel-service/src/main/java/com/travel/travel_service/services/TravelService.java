@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.math.BigDecimal;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -213,6 +214,13 @@ public class TravelService {
                                 && request.endDate().isBefore(request.startDate())) {
                         throw new BadRequestException("End date (" + request.endDate()
                                         + ") must be on or after start date (" + request.startDate() + ")");
+                }
+                if (request.startDate() != null && request.endDate() != null && request.duration() != null) {
+                        long availableDays = ChronoUnit.DAYS.between(request.startDate(), request.endDate());
+                        if (request.duration() > availableDays) {
+                                throw new BadRequestException("Duration cannot exceed the " + availableDays
+                                                + " days between the start and end dates.");
+                        }
                 }
 
                 if (request.itinerary() != null) {

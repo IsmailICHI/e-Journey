@@ -223,14 +223,15 @@
               placeholder="Fes, Chefchaouen" />
           </label>
           <label class="text-xs text-stone-300">Start date
-            <input name="startDate" type="date" [(ngModel)]="travelForm.startDate" class="admin-input" />
+            <input name="startDate" type="date" [(ngModel)]="travelForm.startDate" required class="admin-input" />
           </label>
           <label class="text-xs text-stone-300">End date
-            <input name="endDate" type="date" [(ngModel)]="travelForm.endDate" class="admin-input" />
+            <input name="endDate" type="date" [(ngModel)]="travelForm.endDate" [min]="travelForm.startDate" required class="admin-input" />
           </label>
           <label class="text-xs text-stone-300">Duration in days
             <input name="duration" type="number" min="1" [(ngModel)]="travelForm.duration" required
               class="admin-input" />
+            <span class="mt-1 block text-[10px] text-stone-500">Must be no greater than the number of days between the start and end dates.</span>
           </label>
           <label class="text-xs text-stone-300">Price (MAD)
             <input name="priceMad" type="number" min="1" step="0.01" [(ngModel)]="travelForm.priceMad" required class="admin-input" />
