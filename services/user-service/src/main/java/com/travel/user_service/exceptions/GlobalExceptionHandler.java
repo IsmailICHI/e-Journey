@@ -22,6 +22,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.server.ResponseStatusException;
 import io.jsonwebtoken.JwtException;
 
 import java.util.LinkedHashMap;
@@ -31,6 +32,26 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        String message = status.is5xxServerError()
+                ? "An unexpected user service error occurred. Please try again later."
+                : (ex.getReason() == null ? status.getReasonPhrase() : ex.getReason());
+        if (status.is5xxServerError()) {
+            logger.error("User service failure path={}", request.getRequestURI(), ex);
+        } else {
+            logger.warn("User-service request rejected path={} status={}", request.getRequestURI(), status.value());
+        }
+        ErrorResponse response = new ErrorResponse(status.value(), status.getReasonPhrase(), message, request.getRequestURI());
+        return ResponseEntity.status(status).body(response);
+    }
 
     // 1. DTO validation errors (400 Bad Request with field-level map)
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -154,10 +175,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIllegalArgs(
             RuntimeException ex,
             HttpServletRequest request) {
+        logger.warn("Invalid user-service request path={}", request.getRequestURI());
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                ex.getMessage(),
+                "The request contains invalid values and could not be processed.",
                 request.getRequestURI()
         );
         return ResponseEntity.badRequest().body(response);
@@ -183,6 +205,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAuthErrors(
             Exception ex,
             HttpServletRequest request) {
+        logger.warn("Authentication failed for user-service path={}", request.getRequestURI());
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.UNAUTHORIZED.value(),
                 HttpStatus.UNAUTHORIZED.getReasonPhrase(),
@@ -196,10 +219,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleJwt(
             JwtException ex,
             HttpServletRequest request) {
+        logger.warn("JWT validation failed for user-service path={}", request.getRequestURI());
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.UNAUTHORIZED.value(),
                 HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                ex.getMessage(),
+                "Please sign in again to continue.",
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
@@ -210,10 +234,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccessDenied(
             AccessDeniedException ex,
             HttpServletRequest request) {
+        logger.warn("Access denied for user-service path={}", request.getRequestURI());
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.FORBIDDEN.value(),
                 HttpStatus.FORBIDDEN.getReasonPhrase(),
-                ex.getMessage(),
+                "You do not have permission to perform this action.",
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
@@ -227,7 +252,7 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),
-                ex.getMessage() != null ? ex.getMessage() : "Requested resource not found",
+                "The requested resource was not found.",
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);

@@ -66,7 +66,15 @@ class TravelServiceApplicationTests {
 
 	@Test
 	void travelResponseSerializesActivitiesAfterServiceTransactionEnds() throws Exception {
-		var travel = travelService.getTravel(1L).orElseThrow();
+		LocalDate startDate = LocalDate.now().plusDays(10);
+		TravelRequest request = new TravelRequest(
+				"Paris trip", "Paris", "France", "Landmarks", null, 3,
+				List.of("Eiffel Tower"), startDate, startDate.plusDays(2),
+				"City hotel", "Metro", "Stripe", new BigDecimal("1200.00"),
+				List.of(new ItineraryRequest(1, "City highlights", "Visit the tower",
+						List.of("Eiffel Tower"))));
+		var created = travelService.createTravel(request, 42L, "ADMIN");
+		var travel = travelService.getTravel(created.travelId()).orElseThrow();
 
 		String json = objectMapper.writeValueAsString(travel);
 
@@ -130,7 +138,7 @@ class TravelServiceApplicationTests {
 				new BigDecimal("2500.00"),
 				List.of(new ItineraryRequest(1, "Arrival", "Explore the medina", List.of("Harbor walk"))));
 
-		var created = travelService.createTravel(request, 42L);
+		var created = travelService.createTravel(request, 42L, "ADMIN");
 		assertThat(created.travelId()).isNotNull();
 		assertThat(created.itinerary()).hasSize(1);
 
@@ -238,7 +246,7 @@ class TravelServiceApplicationTests {
 				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.error")
 						.value("Not Found"))
 				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message")
-						.value("Travel with ID 999999 not found"));
+						.value("The requested travel resource was not found."));
 	}
 
 }

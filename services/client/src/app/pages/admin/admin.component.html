@@ -490,7 +490,7 @@
         <button type="button" (click)="closeTravelDetails()" aria-label="Close travel details"
           class="flex h-10 w-10 shrink-0 items-center justify-center border border-white/15 text-xl text-stone-300 hover:text-white">×</button>
       </div>
-      <img *ngIf="travel.imageUrl" [src]="travel.imageUrl" [alt]="travel.title" class="max-h-72 w-full object-cover" />
+      <img appImageFallback [src]="travel.imageUrl || '/travelnoimage.jpeg'" [alt]="travel.title" class="max-h-72 w-full object-cover" />
       <div class="grid gap-5 p-4 sm:grid-cols-2 sm:gap-6 sm:p-6">
         <div class="space-y-4">
           <div>

@@ -12,6 +12,7 @@ public interface TravelRepository extends JpaRepository<TravelEntity, Long> {
 
     Page<TravelEntity> findByCreatedByUserIdOrderByTravelIdAsc(Long createdByUserId, Pageable pageable);
     List<TravelEntity> findAllByOrderByTravelIdAsc();
+    boolean existsByTitle(String title);
 
     Page<TravelEntity> findAllByOrderByTravelIdAsc(Pageable pageable);
 }

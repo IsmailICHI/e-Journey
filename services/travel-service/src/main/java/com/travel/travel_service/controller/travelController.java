@@ -41,7 +41,7 @@ public class travelController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be 0 or greater") int page) {
         boolean admin = "ADMIN".equals(jwt.getClaimAsString("role"));
-        return travelService.getTravelPage(page, admin ? null : jwt.getClaim("userId"));
+        return travelService.getTravelPage(page, admin ? null : userId(jwt));
     }
 
     @GetMapping("/analytics")
@@ -55,11 +55,8 @@ public class travelController {
             @PathVariable @Positive(message = "Travel ID must be a positive number") Long id,
             @AuthenticationPrincipal Jwt jwt) {
         boolean admin = "ADMIN".equals(jwt.getClaimAsString("role"));
-        Object claim = jwt.getClaim("userId");
         TravelResponse travel = travelService.getTravel(id)
-                .filter(item -> admin || (claim instanceof Number ownerId
-                        && java.util.Objects.equals(
-                                Long.valueOf(ownerId.longValue()), item.createdByUserId())))
+                .filter(item -> admin || java.util.Objects.equals(userId(jwt), item.createdByUserId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Travel with ID " + id + " not found"));
         return ResponseEntity.ok(travel);
     }
@@ -68,7 +65,8 @@ public class travelController {
     public ResponseEntity<TravelResponse> create(
             @Valid @RequestBody TravelRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        TravelResponse created = travelService.createTravel(request, jwt.getClaim("userId"));
+        TravelResponse created = travelService.createTravel(
+                request, userId(jwt), jwt.getClaimAsString("role"));
         return ResponseEntity.created(URI.create("/api/v1/admin/travels/" + created.travelId()))
                 .body(created);
     }
@@ -79,7 +77,7 @@ public class travelController {
             @Valid @RequestBody TravelRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         boolean admin = "ADMIN".equals(jwt.getClaimAsString("role"));
-        TravelResponse updated = travelService.updateTravel(id, request, jwt.getClaim("userId"), admin)
+        TravelResponse updated = travelService.updateTravel(id, request, userId(jwt), admin)
                 .orElseThrow(() -> new ResourceNotFoundException("Travel with ID " + id + " not found"));
         return ResponseEntity.ok(updated);
     }
@@ -89,9 +87,19 @@ public class travelController {
             @PathVariable @Positive(message = "Travel ID must be a positive number") Long id,
             @AuthenticationPrincipal Jwt jwt) {
         boolean admin = "ADMIN".equals(jwt.getClaimAsString("role"));
-        if (!travelService.deleteTravel(id, jwt.getClaim("userId"), admin)) {
+        if (!travelService.deleteTravel(id, userId(jwt), admin)) {
             throw new ResourceNotFoundException("Travel with ID " + id + " not found");
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private Long userId(Jwt jwt) {
+        Object claim = jwt.getClaim("userId");
+        if (claim instanceof Number id && id.longValue() > 0) {
+            return id.longValue();
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNAUTHORIZED,
+                "Your sign-in session is invalid. Please sign in again.");
     }
 }

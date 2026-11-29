@@ -156,6 +156,22 @@ sudo k3s kubectl -n travel-plan logs kafka-0
 sudo k3s kubectl -n travel-plan logs elasticsearch-0
 ```
 
+For a Neo4j pod that is `Running` but not `Ready`, inspect its probe failures
+and startup logs:
+
+```bash
+sudo k3s kubectl -n travel-plan describe pod neo4j-0
+sudo k3s kubectl -n travel-plan logs neo4j-0
+```
+
+The Neo4j probes run an authenticated Cypher query; their failure output is
+reported in pod events. `NEO4J_AUTH` initializes credentials only when Neo4j's
+data directory is first created. Because the StatefulSet keeps its data PVC,
+changing `NEO4J_PASSWORD` in the Kubernetes Secret does not change the password
+stored in an existing database. Keep the Secret in sync with that database or
+deliberately rotate the Neo4j password; do not delete the PVC unless its data
+can be discarded.
+
 ## Production considerations and limitations
 
 - This is a single-node development cluster, not a highly available

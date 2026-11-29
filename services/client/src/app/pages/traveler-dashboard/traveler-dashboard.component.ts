@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, take } from 'rxjs';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
+import { ImageFallbackDirective } from '../../shared/image-fallback.directive';
 import { getApiErrorMessage } from '../../core/interceptors/api-error';
 import { BookingResponse, FeedbackResponse, ReportResponse, TravelerStatisticsResponse } from '../../core/models/booking.model';
 import { TravelResponse } from '../../core/models/travel.model';
@@ -18,7 +19,7 @@ import { TravelService } from '../../core/services/travel.service';
 @Component({
   selector: 'app-traveler-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink],
+  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink, ImageFallbackDirective],
   templateUrl: './traveler-dashboard.component.html'
 })
 export class TravelerDashboardComponent implements OnInit {
@@ -231,6 +232,9 @@ export class TravelerDashboardComponent implements OnInit {
     if (travel.startDate && travel.startDate <= today) {
       return travel.endDate && travel.endDate >= today ? 'JOURNEY IN PROGRESS' : 'ALREADY DEPARTED';
     }
+    if (travel.startDate && !this.canBookByDate(travel.startDate)) {
+      return 'BOOKING CLOSED — DEPARTURE WITHIN 1 DAY';
+    }
     return 'DEPARTURE TOO SOON';
   }
 
@@ -254,9 +258,13 @@ export class TravelerDashboardComponent implements OnInit {
     if (this.isOwnTravel(travel) || !travel.startDate || !travel.priceMad || travel.priceMad <= 0) {
       return false;
     }
+    return this.canBookByDate(travel.startDate);
+  }
+
+  private canBookByDate(startDate: string): boolean {
     const today = new Date(`${this.todayUtcDate}T00:00:00Z`);
-    const cutoff = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 3));
-    return travel.startDate > cutoff.toISOString().slice(0, 10);
+    const cutoff = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
+    return startDate >= cutoff.toISOString().slice(0, 10);
   }
 
   private visibleTravels(travels: TravelResponse[]): TravelResponse[] {

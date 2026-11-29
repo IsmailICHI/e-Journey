@@ -61,6 +61,9 @@ public class TravelEntity {
 
     private Long createdByUserId;
 
+    @Column(length = 20)
+    private String createdByRole;
+
     @OneToMany(mappedBy = "travel", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("dayNumber ASC")
     @Builder.Default

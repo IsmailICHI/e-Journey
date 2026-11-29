@@ -41,41 +41,35 @@ spec:
             - name: bolt
               containerPort: 7687
           startupProbe:
-            exec:
-              command:
-                - sh
-                - -c
-                - cypher-shell -u neo4j -p "$APP_NEO4J_PASSWORD" 'RETURN 1' >/dev/null 2>&1
+            tcpSocket:
+              port: bolt
             initialDelaySeconds: 45
             periodSeconds: 10
-            timeoutSeconds: 30
+            timeoutSeconds: 5
             failureThreshold: 50
           readinessProbe:
             exec:
               command:
                 - sh
                 - -c
-                - cypher-shell -u neo4j -p "$APP_NEO4J_PASSWORD" 'RETURN 1' >/dev/null 2>&1
+                - cypher-shell -u neo4j -p "$APP_NEO4J_PASSWORD" 'RETURN 1'
             initialDelaySeconds: 10
             periodSeconds: 15
-            timeoutSeconds: 10
+            timeoutSeconds: 30
             failureThreshold: 6
           livenessProbe:
-            exec:
-              command:
-                - sh
-                - -c
-                - cypher-shell -u neo4j -p "$APP_NEO4J_PASSWORD" 'RETURN 1' >/dev/null 2>&1
+            tcpSocket:
+              port: bolt
             initialDelaySeconds: 60
             periodSeconds: 20
-            timeoutSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 6
           resources:
             requests:
               cpu: 150m
               memory: 512Mi
             limits:
-              cpu: 500m
+              cpu: "1"
               memory: 1Gi
           volumeMounts:
             - name: neo4j-data

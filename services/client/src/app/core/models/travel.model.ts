@@ -29,6 +29,7 @@ export interface TravelResponse {
   paymentMethod: string | null;
   priceMad: number | null;
   createdByUserId: number | null;
+  createdByRole?: 'ADMIN' | 'TRAVEL_MANAGER' | null;
   itinerary: ItineraryResponse[];
 }
 

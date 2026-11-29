@@ -3,6 +3,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
+import { ImageFallbackDirective } from '../../shared/image-fallback.directive';
 import { getApiErrorMessage } from '../../core/interceptors/api-error';
 import { BookingResponse, FeedbackResponse, PaymentAnalyticsResponse } from '../../core/models/booking.model';
 import { TravelRequest, TravelResponse } from '../../core/models/travel.model';
@@ -10,6 +11,7 @@ import { UserProfileResponse } from '../../core/models/user.model';
 import { AuthService } from '../../core/services/auth.service';
 import { BookingService } from '../../core/services/booking.service';
 import { ConfirmationService } from '../../core/services/confirmation.service';
+import { FeedbackService } from '../../core/services/feedback.service';
 import { PaymentService } from '../../core/services/payment.service';
 import { TravelService } from '../../core/services/travel.service';
 import { UserService } from '../../core/services/user.service';
@@ -17,7 +19,7 @@ import { UserService } from '../../core/services/user.service';
 @Component({
   selector: 'app-travel-manager-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink],
+  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink, ImageFallbackDirective],
   templateUrl: './travel-manager-dashboard.component.html'
 })
 export class TravelManagerDashboardComponent implements OnInit {
@@ -25,9 +27,11 @@ export class TravelManagerDashboardComponent implements OnInit {
   private readonly bookingService = inject(BookingService);
   private readonly authService = inject(AuthService);
   private readonly confirmation = inject(ConfirmationService);
+  readonly feedback = inject(FeedbackService);
   private readonly paymentService = inject(PaymentService);
   private readonly userService = inject(UserService);
   readonly Math = Math;
+  readonly minTravelDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   travels: TravelResponse[] = [];
   bookings: BookingResponse[] = [];
   feedbackEntries: FeedbackResponse[] = [];
@@ -93,7 +97,7 @@ export class TravelManagerDashboardComponent implements OnInit {
         this.loadTravelerProfiles();
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Bookings Load Failed');
         this.loadingBookings = false;
       }
     });
@@ -111,7 +115,7 @@ export class TravelManagerDashboardComponent implements OnInit {
           this.profileLoadingIds.delete(booking.id);
         },
         error: (error: unknown) => {
-          this.errorMessage = getApiErrorMessage(error);
+          this.reportError(error, 'Traveler Profile Load Failed');
           this.profileLoadingIds.delete(booking.id);
         }
       });
@@ -126,7 +130,7 @@ export class TravelManagerDashboardComponent implements OnInit {
         this.loadingFeedback = false;
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Feedback Load Failed');
         this.loadingFeedback = false;
       }
     });
@@ -140,7 +144,7 @@ export class TravelManagerDashboardComponent implements OnInit {
         this.loadingAnalytics = false;
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Analytics Load Failed');
         this.loadingAnalytics = false;
       }
     });
@@ -148,12 +152,18 @@ export class TravelManagerDashboardComponent implements OnInit {
 
   async unsubscribeTraveler(booking: BookingResponse): Promise<void> {
     const name = this.travelerProfiles[booking.id]?.fullName ?? `traveler #${booking.userId}`;
-    const confirmed = await this.confirmation.confirm({
-      title: 'Unsubscribe this traveler?',
-      message: `Remove ${name} from "${booking.travelTitle ?? 'this journey'}"? Only unpaid bookings can be removed.`,
-      confirmLabel: 'UNSUBSCRIBE',
-      tone: 'danger'
-    });
+    let confirmed: boolean;
+    try {
+      confirmed = await this.confirmation.confirm({
+        title: 'Unsubscribe this traveler?',
+        message: `Remove ${name} from "${booking.travelTitle ?? 'this journey'}"? Only unpaid bookings can be removed.`,
+        confirmLabel: 'UNSUBSCRIBE',
+        tone: 'danger'
+      });
+    } catch (error) {
+      this.reportError(error, 'Unsubscribe Failed');
+      return;
+    }
     if (!confirmed) {
       return;
     }
@@ -162,11 +172,12 @@ export class TravelManagerDashboardComponent implements OnInit {
     this.bookingService.unsubscribeTraveler(booking.id).subscribe({
       next: () => {
         this.successMessage = `${name} was unsubscribed from this journey.`;
+        this.feedback.showSuccess(this.successMessage, 'Traveler Unsubscribed');
         this.unsubscribingIds.delete(booking.id);
         this.loadManagerBookings();
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Unsubscribe Failed');
         this.unsubscribingIds.delete(booking.id);
       }
     });
@@ -188,7 +199,7 @@ export class TravelManagerDashboardComponent implements OnInit {
         this.loading = false;
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Travel List Load Failed');
         this.loading = false;
       }
     });
@@ -230,9 +241,30 @@ export class TravelManagerDashboardComponent implements OnInit {
   }
 
   saveTravel(): void {
+    if (this.saving) {
+      return;
+    }
+    const validationErrors = this.travelFormValidationErrors();
+    if (Object.keys(validationErrors).length > 0) {
+      this.errorMessage = 'Please correct the travel details listed in the alert.';
+      this.feedback.showError(
+        'The travel could not be saved. Review these fields and try again.',
+        'Travel Validation Failed',
+        validationErrors,
+        400
+      );
+      return;
+    }
     const activities = this.form.activities.split(/\r?\n/).map((activity) => activity.trim()).filter(Boolean);
     const request: TravelRequest = {
       ...this.form,
+      title: this.form.title.trim(),
+      city: this.form.city.trim(),
+      country: this.form.country.trim(),
+      description: this.form.description.trim(),
+      imageUrl: this.form.imageUrl.trim(),
+      accommodation: this.form.accommodation.trim(),
+      transportation: this.form.transportation.trim(),
       destinations: this.form.destinations.split(',').map((item) => item.trim()).filter(Boolean),
       itinerary: activities.length
         ? [{ dayNumber: 1, title: 'Activities', description: '', activities }]
@@ -246,24 +278,31 @@ export class TravelManagerDashboardComponent implements OnInit {
     save.subscribe({
       next: (travel) => {
         this.successMessage = `${travel.title} ${this.editingTravelId === null ? 'created' : 'updated'} successfully.`;
+        this.feedback.showSuccess(this.successMessage, this.editingTravelId === null ? 'Travel Created' : 'Travel Updated');
         this.isEditorOpen = false;
         this.saving = false;
         this.loadTravels(this.page);
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, this.editingTravelId === null ? 'Create Travel Failed' : 'Update Travel Failed');
         this.saving = false;
       }
     });
   }
 
   async deleteTravel(travel: TravelResponse): Promise<void> {
-    const confirmed = await this.confirmation.confirm({
-      title: 'Delete this journey?',
-      message: `Delete "${travel.title}"? This action cannot be undone.`,
-      confirmLabel: 'DELETE JOURNEY',
-      tone: 'danger'
-    });
+    let confirmed: boolean;
+    try {
+      confirmed = await this.confirmation.confirm({
+        title: 'Delete this journey?',
+        message: `Delete "${travel.title}"? This action cannot be undone.`,
+        confirmLabel: 'DELETE JOURNEY',
+        tone: 'danger'
+      });
+    } catch (error) {
+      this.reportError(error, 'Delete Travel Failed');
+      return;
+    }
     if (!confirmed) {
       return;
     }
@@ -272,6 +311,7 @@ export class TravelManagerDashboardComponent implements OnInit {
     this.travelService.deleteTravel(travel.travelId).subscribe({
       next: () => {
         this.successMessage = `${travel.title} was deleted.`;
+        this.feedback.showSuccess(`Travel "${travel.title}" was permanently deleted.`, 'Travel Deleted');
         this.deletingId = null;
         if (this.travels.length === 1 && this.page > 0) {
           this.loadTravels(this.page - 1);
@@ -280,10 +320,64 @@ export class TravelManagerDashboardComponent implements OnInit {
         }
       },
       error: (error: unknown) => {
-        this.errorMessage = getApiErrorMessage(error);
+        this.reportError(error, 'Delete Travel Failed');
         this.deletingId = null;
       }
     });
+  }
+
+  private travelFormValidationErrors(): Record<string, string> {
+    const form = this.form;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = form.startDate ? new Date(`${form.startDate}T00:00:00`) : null;
+    const endDate = form.endDate ? new Date(`${form.endDate}T00:00:00`) : null;
+    const errors: Record<string, string> = {};
+    const title = form.title.trim();
+    const city = form.city.trim();
+    const country = form.country.trim();
+    const accommodation = form.accommodation.trim();
+    const transportation = form.transportation.trim();
+    const destinations = form.destinations.split(',').map((item) => item.trim()).filter(Boolean);
+    const activities = form.activities.split(/\r?\n/).map((activity) => activity.trim()).filter(Boolean);
+
+    if (title.length < 3 || title.length > 20) errors['Journey title'] = 'Enter 3–20 characters.';
+    else if (!/^[A-Za-z0-9\s]+$/.test(title)) errors['Journey title'] = 'Use letters, numbers, and spaces only.';
+    if (city.length < 2 || city.length > 20) errors['City'] = 'Enter 2–20 characters.';
+    else if (!/^[A-Za-z\s]+$/.test(city)) errors['City'] = 'Use letters and spaces only.';
+    if (country.length < 2 || country.length > 20) errors['Country'] = 'Enter 2–20 characters.';
+    else if (!/^[A-Za-z\s]+$/.test(country)) errors['Country'] = 'Use letters and spaces only.';
+    if (form.description.length > 200) errors['Description'] = 'Use no more than 200 characters.';
+    else if (!/^[A-Za-z0-9\s.,!?'-]*$/.test(form.description)) errors['Description'] = 'Use letters, numbers, spaces, and basic punctuation only.';
+    if (form.imageUrl.length > 500) errors['Image URL'] = 'Use no more than 500 characters.';
+    else if (form.imageUrl && !/^https?:\/\/.+/i.test(form.imageUrl.trim())) errors['Image URL'] = 'Enter an HTTP or HTTPS URL.';
+    if (!Number.isInteger(Number(form.duration)) || Number(form.duration) < 1 || Number(form.duration) > 30) {
+      errors['Duration (days)'] = 'Enter a whole number from 1 to 30.';
+    }
+    if (!Number.isFinite(Number(form.priceMad)) || Number(form.priceMad) <= 0) errors['Price (MAD)'] = 'Enter a price greater than 0.';
+    if (destinations.length > 10) errors['Destinations'] = 'List no more than 10 destinations.';
+    else if (destinations.some((destination) => destination.length > 30)) errors['Destinations'] = 'Each destination must be 30 characters or fewer.';
+    if (!startDate || Number.isNaN(startDate.getTime())) errors['Start date'] = 'Choose a start date.';
+    else if (startDate <= today) errors['Start date'] = 'Choose a date after today.';
+    if (!endDate || Number.isNaN(endDate.getTime())) errors['End date'] = 'Choose an end date.';
+    else if (endDate <= today) errors['End date'] = 'Choose a date after today.';
+    else if (startDate && endDate < startDate) errors['End date'] = 'Must be on or after the start date.';
+    if (!accommodation) errors['Accommodation'] = 'Enter accommodation details.';
+    else if (accommodation.length > 30) errors['Accommodation'] = 'Use no more than 30 characters.';
+    else if (!/^[A-Za-z0-9\s.,'-]*$/.test(accommodation)) errors['Accommodation'] = 'Use letters, numbers, spaces, and basic punctuation only.';
+    if (!transportation) errors['Transportation'] = 'Enter transportation details.';
+    else if (transportation.length > 20) errors['Transportation'] = 'Use no more than 20 characters.';
+    else if (!/^[A-Za-z0-9\s.,'-]*$/.test(transportation)) errors['Transportation'] = 'Use letters, numbers, spaces, and basic punctuation only.';
+    if (!['PayPal', 'Stripe'].includes(form.paymentMethod)) errors['Preferred payment'] = 'Choose PayPal or Stripe.';
+    if (form.activities.length > 5000) errors['Activities'] = 'Use no more than 5,000 characters in total.';
+    else if (activities.length > 50) errors['Activities'] = 'List no more than 50 activities.';
+    else if (activities.some((activity) => activity.length > 255)) errors['Activities'] = 'Keep each activity to 255 characters or fewer.';
+    return errors;
+  }
+
+  private reportError(error: unknown, title: string): void {
+    this.errorMessage = getApiErrorMessage(error);
+    this.feedback.showFromApiError(error, title);
   }
 
   private emptyForm() {

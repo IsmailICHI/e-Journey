@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
+import jakarta.validation.constraints.Positive;
 
 import com.travel.travel_service.services.TravelService;
 
@@ -18,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/places")
+@Validated
 @RequiredArgsConstructor 
 
 
@@ -54,7 +57,8 @@ public class publicController {
     }
 
     @GetMapping("/managers/{managerId}/travels")
-    public ResponseEntity<?> managerTravels(@org.springframework.web.bind.annotation.PathVariable Long managerId) {
+    public ResponseEntity<?> managerTravels(
+            @org.springframework.web.bind.annotation.PathVariable @Positive(message = "Manager ID must be positive") Long managerId) {
         return ResponseEntity.ok(travelService.getManagerTravels(managerId));
     }
 

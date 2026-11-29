@@ -55,13 +55,26 @@ public class TravelService {
                                 .toList();
         }
 
-        @Transactional(transactionManager = "transactionManager", readOnly = true)
+        @Transactional(transactionManager = "transactionManager")
         public TravelPageResponse getTravelPage(int page, Long ownerId) {
                 Page<TravelEntity> travels = (ownerId == null
                                 ? travelRepository.findAllByOrderByTravelIdAsc(
                                                 PageRequest.of(Math.max(0, page), ADMIN_PAGE_SIZE, Sort.unsorted()))
                                 : travelRepository.findByCreatedByUserIdOrderByTravelIdAsc(ownerId,
                                                 PageRequest.of(Math.max(0, page), ADMIN_PAGE_SIZE, Sort.unsorted())));
+
+                boolean backfilledManagerRole = false;
+                if (ownerId != null) {
+                        for (TravelEntity travel : travels.getContent()) {
+                                if (travel.getCreatedByRole() == null) {
+                                        travel.setCreatedByRole("TRAVEL_MANAGER");
+                                        backfilledManagerRole = true;
+                                }
+                        }
+                        if (backfilledManagerRole) {
+                                travelRepository.saveAll(travels.getContent());
+                        }
+                }
 
                 List<TravelResponse> content = travels.getContent().stream()
                                 .map(this::toResponse)
@@ -151,14 +164,16 @@ public class TravelService {
                                 travel.getPaymentMethod(),
                                 travel.getPriceMad(),
                                 travel.getCreatedByUserId(),
+                                travel.getCreatedByRole(),
                                 itinerary);
         }
 
         @Transactional(transactionManager = "transactionManager")
-        public TravelResponse createTravel(TravelRequest request, Long creatorId) {
+        public TravelResponse createTravel(TravelRequest request, Long creatorId, String creatorRole) {
                 TravelEntity travel = new TravelEntity();
                 applyRequest(travel, request);
                 travel.setCreatedByUserId(creatorId);
+                travel.setCreatedByRole(creatorRole);
                 TravelResponse created = toResponse(travelRepository.save(travel));
                 travelSearchService.index(created);
                 bookingGraphService.indexTravel(created);
@@ -168,8 +183,11 @@ public class TravelService {
         @Transactional(transactionManager = "transactionManager")
         public Optional<TravelResponse> updateTravel(Long id, TravelRequest request, Long actorId, boolean admin) {
                 return travelRepository.findById(id)
-                        .filter(travel -> admin || actorId.equals(travel.getCreatedByUserId()))
+                        .filter(travel -> admin || (actorId != null && actorId.equals(travel.getCreatedByUserId())))
                         .map(travel -> {
+                        if (!admin && travel.getCreatedByRole() == null) {
+                                travel.setCreatedByRole("TRAVEL_MANAGER");
+                        }
                         applyRequest(travel, request);
                         TravelResponse updated = toResponse(travelRepository.save(travel));
                         travelSearchService.index(updated);
@@ -181,7 +199,7 @@ public class TravelService {
         @Transactional(transactionManager = "transactionManager")
         public boolean deleteTravel(Long id, Long actorId, boolean admin) {
                 TravelEntity travel = travelRepository.findById(id).orElse(null);
-                if (travel == null || (!admin && !actorId.equals(travel.getCreatedByUserId()))) {
+                if (travel == null || (!admin && (actorId == null || !actorId.equals(travel.getCreatedByUserId())))) {
                         return false;
                 }
                 travelRepository.delete(travel);

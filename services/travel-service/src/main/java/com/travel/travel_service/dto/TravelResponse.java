@@ -20,6 +20,7 @@ public record TravelResponse(
         String paymentMethod,
         BigDecimal priceMad,
         Long createdByUserId,
+        String createdByRole,
         List<ItineraryResponse> itinerary
 ) {
 }

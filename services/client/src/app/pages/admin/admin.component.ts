@@ -3,6 +3,7 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewCh
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
+import { ImageFallbackDirective } from '../../shared/image-fallback.directive';
 import { getApiErrorMessage } from '../../core/interceptors/api-error';
 import { ItineraryRequest, TravelRequest, TravelResponse } from '../../core/models/travel.model';
 import { UserResponse } from '../../core/models/user.model';
@@ -57,7 +58,7 @@ const emptyTravelForm = (): TravelFormValue => ({
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink],
+  imports: [CommonModule, FormsModule, NavbarComponent, RouterLink, ImageFallbackDirective],
   templateUrl: './admin.component.html'
 })
 export class AdminComponent implements OnInit, AfterViewInit, OnDestroy {

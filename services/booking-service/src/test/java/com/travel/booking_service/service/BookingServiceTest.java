@@ -53,7 +53,7 @@ class BookingServiceTest {
 
     @Test
     void rejectsBookingWhenDepartureIsWithinThreeDays() {
-        LocalDate departureDate = LocalDate.now(ZoneOffset.UTC).plusDays(3);
+        LocalDate departureDate = LocalDate.now(ZoneOffset.UTC).plusDays(1);
         when(travelDetailsClient.getTravel(1L, AUTHORIZATION)).thenReturn(travel(departureDate));
 
         ResponseStatusException exception = assertThrows(
@@ -108,7 +108,7 @@ class BookingServiceTest {
         booking.setTravelId(1L);
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setDepartureDate(LocalDate.now(ZoneOffset.UTC).plusDays(7));
-        LocalDate currentDepartureDate = LocalDate.now(ZoneOffset.UTC).minusDays(3);
+        LocalDate currentDepartureDate = LocalDate.now(ZoneOffset.UTC).minusDays(1);
         when(bookingRepository.findByUserIdOrderByCreatedAtDesc(2L)).thenReturn(List.of(booking));
         when(travelDetailsClient.getTravel(1L, AUTHORIZATION)).thenReturn(travel(currentDepartureDate));
 
