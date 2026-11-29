@@ -9,7 +9,7 @@ spec:
     kind: Deployment
     name: payment-service
   minReplicas: 1
-  maxReplicas: 4
+  maxReplicas: 3
   metrics:
     - type: Resource
       resource:
