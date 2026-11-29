@@ -36,6 +36,7 @@ resources:
   - hpa/payment.hpa.yaml
   - hpa/travel.hpa.yaml
   - hpa/user.hpa.yaml
+  - hpa/booking.hpa.yaml
   - monitoring/prometheus-config.yaml
 commonLabels:
   app.kubernetes.io/part-of: travel-plan

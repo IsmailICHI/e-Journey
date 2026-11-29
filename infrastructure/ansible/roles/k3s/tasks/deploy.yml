@@ -93,6 +93,24 @@
       #   - apply_to_k3s
       changed_when: true
 
+    - name: Restart application deployments to load the imported dev images
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - -n
+          - travel-plan
+          - rollout
+          - restart
+          - "deployment/{{ item }}"
+      loop:
+        - frontend
+        - gateway
+        - user-service
+        - travel-service
+        - booking-service
+        - payment-service
+      changed_when: true
+
     - name: Wait for stateful infrastructure
       ansible.builtin.command:
         argv:
