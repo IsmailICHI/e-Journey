@@ -57,7 +57,7 @@ patches:
         value: 3
   - target:
       kind: HorizontalPodAutoscaler
-      name: payment-service
+      name: booking-service
     patch: |-
       - op: replace
         path: /spec/maxReplicas
