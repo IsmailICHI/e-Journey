@@ -69,7 +69,7 @@ class TravelServiceApplicationTests {
 		LocalDate startDate = LocalDate.now().plusDays(10);
 		TravelRequest request = new TravelRequest(
 				"Paris trip", "Paris", "France", "Landmarks", null, 3,
-				List.of("Eiffel Tower"), startDate, startDate.plusDays(2),
+				List.of("Eiffel Tower"), startDate, startDate.plusDays(3),
 				"City hotel", "Metro", "Stripe", new BigDecimal("1200.00"),
 				List.of(new ItineraryRequest(1, "City highlights", "Visit the tower",
 						List.of("Eiffel Tower"))));
@@ -133,7 +133,7 @@ class TravelServiceApplicationTests {
 				"Coastal escape", "Essaouira", "Morocco", "Atlantic coast", null, 4,
 				List.of("Sidi Kaouki"),
 				java.time.LocalDate.parse("2026-11-01"),
-				java.time.LocalDate.parse("2026-11-04"),
+				java.time.LocalDate.parse("2026-11-05"),
 				"Medina riad", "Train and taxi", "Stripe",
 				new BigDecimal("2500.00"),
 				List.of(new ItineraryRequest(1, "Arrival", "Explore the medina", List.of("Harbor walk"))));
