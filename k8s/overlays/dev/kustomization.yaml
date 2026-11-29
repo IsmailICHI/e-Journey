@@ -33,21 +33,28 @@ patches:
     patch: |-
       - op: replace
         path: /spec/maxReplicas
-        value: 4
+        value: 2
   - target:
       kind: HorizontalPodAutoscaler
       name: user-service
     patch: |-
       - op: replace
         path: /spec/maxReplicas
-        value: 4
+        value: 2
   - target:
       kind: HorizontalPodAutoscaler
       name: travel-service
     patch: |-
       - op: replace
         path: /spec/maxReplicas
-        value: 4
+        value: 2
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: payment-service
+    patch: |-
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2
   - target:
       kind: ConfigMap
       name: travel-plan-config

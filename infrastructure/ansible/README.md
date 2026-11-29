@@ -109,6 +109,8 @@ Jenkins, SonarQube, and the app available to the workstation at
 
 The deploy playbook creates the `travel-plan` namespace and builds the `travel-plan-secrets` Secret from the repository-root `.env` file on the workstation (override the path with `-e travel_plan_env_file=/path/to/.env`). It requires `JWT_SECRET`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `NEO4J_PASSWORD` and `BOOKING_PAYMENT_CONFIRMATION_SECRET`; the PayPal and Stripe keys are optional. The values are sent to `kubectl` over stdin with server-side apply, so they are never written to disk on the VM or copied in plain text into the `last-applied-configuration` annotation. No credentials are stored in the repository; `.env` is ignored by Git.
 
+For the single-node dev cluster, each PostgreSQL-backed service limits its Hikari connection pool to three connections, and the dev overlay caps service HPAs at two replicas to keep database and CPU demand bounded.
+
 PostgreSQL and Neo4j only read their credentials when their data volume is first created. If you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `NEO4J_PASSWORD` after the first deployment, delete the `postgres` and `neo4j` StatefulSet pods and their PersistentVolumeClaims (this erases their data) before redeploying.
 
 ```bash
